@@ -20,6 +20,7 @@
     "test:integration": "node scripts/integration-test.mjs",
     "test:membership": "node scripts/membership-integration.mjs",
     "test:community": "node scripts/community-integration.mjs",
+    "test:books": "node scripts/collection-books-integration.mjs",
     "test:index": "node scripts/build-test-index.mjs",
     "test:generation": "node scripts/generation-smoke.mjs",
     "local:setup": "node scripts/local-setup.mjs"
