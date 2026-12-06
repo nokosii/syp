@@ -1,4 +1,4 @@
-import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, sqliteTable, text,primaryKey } from "drizzle-orm/sqlite-core";
 
 export const documents = sqliteTable("documents", {
   id: text("id").primaryKey(),
@@ -73,3 +73,15 @@ export const comments = sqliteTable("comments", {
 },t=>[index("idx_comments_document").on(t.documentId)]);
 
 export const imports = sqliteTable("imports", {id:text("id").primaryKey(),fingerprint:text("fingerprint").notNull(),result:text("result").notNull(),createdAt:text("created_at").notNull()});
+
+export const communityPosts=sqliteTable('community_posts',{
+ id:text('id').primaryKey(),documentId:text('document_id').references(()=>documents.id,{onDelete:'cascade'}),
+ memberId:text('member_id').notNull().references(()=>members.id,{onDelete:'cascade'}),displayName:text('display_name').notNull(),
+ content:text('content').notNull(),state:text('state').notNull().default('visible'),createdAt:text('created_at').notNull(),updatedAt:text('updated_at').notNull(),
+},t=>[index('idx_community_scope_created').on(t.documentId,t.createdAt)]);
+export const documentLikes=sqliteTable('document_likes',{
+ documentId:text('document_id').notNull().references(()=>documents.id,{onDelete:'cascade'}),memberId:text('member_id').notNull().references(()=>members.id,{onDelete:'cascade'}),createdAt:text('created_at').notNull(),
+},t=>[primaryKey({columns:[t.documentId,t.memberId]})]);
+export const postLikes=sqliteTable('post_likes',{
+ postId:text('post_id').notNull().references(()=>communityPosts.id,{onDelete:'cascade'}),memberId:text('member_id').notNull().references(()=>members.id,{onDelete:'cascade'}),createdAt:text('created_at').notNull(),
+},t=>[primaryKey({columns:[t.postId,t.memberId]})]);

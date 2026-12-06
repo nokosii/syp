@@ -1,3 +1,4 @@
+@import "./social.css";
 @import "tailwindcss" source(none);
 @import "./community.css";
 @import "./archive.css";

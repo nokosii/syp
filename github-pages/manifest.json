@@ -1,9 +1,9 @@
 [
-  "github-pages/assets/import-file-B4uocThD.js",
-  "github-pages/assets/index-CZMCp1BV.js",
-  "github-pages/assets/index-Ch4ZU8VR.css",
-  "github-pages/assets/public-api-Brx9zTK0.js",
-  "github-pages/assets/semantic-client-CGf6tshX.js",
+  "github-pages/assets/import-file-C8aXLQGo.js",
+  "github-pages/assets/index-D6PxiNvH.css",
+  "github-pages/assets/index-e_o1M8TZ.js",
+  "github-pages/assets/public-api-BuNSW_LQ.js",
+  "github-pages/assets/semantic-client-Ba7t2MNq.js",
   "github-pages/collections/README.md",
   "github-pages/collections/craft-cover-small.webp",
   "github-pages/collections/craft-cover.webp",
@@ -18,5 +18,7 @@
   "github-pages/collections/people-cover-small.webp",
   "github-pages/collections/people-cover.webp",
   "github-pages/favicon.svg",
-  "github-pages/semantic-worker.js"
+  "github-pages/semantic-worker.js",
+  "github-pages/share-card.png",
+  "github-pages/share-card.svg"
 ]

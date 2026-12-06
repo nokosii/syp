@@ -97,3 +97,15 @@ RAG 先選擇最相關的一份成果，最多使用該成果的兩段原文，�
 ## 電子書讀取與撤回
 
 來源 records API 同時回傳可公開的電子書附件；GitHub 版用主系統絕對 URL 閱讀／下載。`?view=1` 僅對 PDF 回傳 application/pdf 與 inline；其他附件保持下載模式。整本電子書依同來源所有分篇的公開狀態共同控管，任一分篇撤回即停止公開整本檔案。會員寫入仍限主系統，無跨站身份轉送。
+
+## 社區互動
+
+`community_posts` 與編輯工作區的 `comments` 分開：前者為會員公開討論，後者仍是文件共同編輯者的私有討論。`document_likes`、`post_likes` 以會員及目標的複合主鍵避免重複按讚。公開留言使用會員公開姓名快照；如姓名是 email，改顯示「社大會員」。撤下留言採 hidden 狀態，管理員可復原。
+
+- GET `/api/community/posts`：公開留言及個人互動狀態；moderation 模式只供審閱者。
+- POST／DELETE／PATCH `/api/community/posts`：核准會員發言／作者撤下／管理員撤下或復原。
+- PUT `/api/community/reactions`：指定 liked 布林值的冪等按讚操作。
+- GET `/api/public/community/posts`：剝除身份與 moderation 參數的匿名公開橋接。
+- GET `/share/:id`：只讀公開紀錄並跳脫 HTML 的分享預覽；草稿及撤回來源回傳 404。
+
+討論不作為 AI 來源。寫入驗證同源及核准會員資格；留言識別碼對應相同作者、範圍及內容才能重試。正式身份須由 Sites dispatch 驗證，模擬身份測試只允許本機。

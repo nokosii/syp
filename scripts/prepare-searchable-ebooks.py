@@ -1,9 +1,14 @@
 """Local resumable OCR: preserves page artwork, adds invisible searchable text.
 Originals and OCR output stay in ignored work state; no credentials are used.
 """
-import argparse,concurrent.futures,json,pathlib,time,threading,hashlib,io,re
+import argparse,concurrent.futures,json,pathlib,time,threading,hashlib,io,re,os
+os.environ.setdefault('OMP_NUM_THREADS','1')
+os.environ.setdefault('OPENBLAS_NUM_THREADS','1')
+os.environ.setdefault('MKL_NUM_THREADS','1')
 import pymupdf as fitz
 import numpy as np
+import cv2
+cv2.setNumThreads(1)
 from PIL import Image
 from rapidocr_onnxruntime import RapidOCR
 
@@ -36,7 +41,7 @@ def layer(page,lines,w,h):
   page.insert_text(point,text,fontname='china-t',fontsize=size,render_mode=3,morph=(point,fitz.Matrix(min(1,r.width/max(width,1)),1)))
 def process_page(task):
  item,index=task;ident=item['id'];work=ROOT/'pages'/ident;work.mkdir(parents=True,exist_ok=True);cache=work/(str(index+1)+'.json')
- if cache.exists():return
+ if cache.exists():return ident
  original=ROOT/'originals'/(ident+('.pdf' if item['mime']=='application/pdf' else '.jpg'))
  src=fitz.open(original) if item['mime']=='application/pdf' else None
  try:
@@ -51,6 +56,7 @@ def process_page(task):
   print(json.dumps({'source':ident,'page':index+1,'method':data['method'],'characters':len(data['text'])}),flush=True)
  finally:
   if src:src.close()
+ return ident
 def process(item):
  ident=item['id'];work=ROOT/'pages'/ident;work.mkdir(parents=True,exist_ok=True)
  receipt=ROOT/'results'/(ident+'.json')
@@ -118,11 +124,17 @@ def main():
   for index in range(max(counts,default=0)):
    for item,count in zip(ready,counts):
     if index<count and not (ROOT/'pages'/item['id']/(str(index+1)+'.json')).exists():tasks.append((item,index))
+  remaining={item['id']:0 for item in ready};by_id={item['id']:item for item in ready}
+  for item,index in tasks:remaining[item['id']]+=1
+  def finish(ident):
+   result=process(by_id[ident])
+   if not result.get('waiting'):done.add(ident);print(json.dumps({'completed':len(done),'id':ident,'characters':result['characters'],'pages':result['pages']}),flush=True)
+  for ident,left in remaining.items():
+   if not left:finish(ident)
   with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
-   for _ in pool.map(process_page,tasks):pass
-  for item in ready:
-   result=process(item)
-   if not result.get('waiting'):done.add(item['id']);print(json.dumps({'completed':len(done),'id':item['id'],'characters':result['characters'],'pages':result['pages']}),flush=True)
+   for future in concurrent.futures.as_completed([pool.submit(process_page,t) for t in tasks]):
+    ident=future.result();remaining[ident]-=1
+    if remaining[ident]==0:finish(ident)
   if len(done)==len(items) or not args.watch:break
   time.sleep(5)
  print(json.dumps({'completed':len(done),'total':len(items)}),flush=True)
