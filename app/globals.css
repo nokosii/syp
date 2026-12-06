@@ -1,5 +1,6 @@
 @import "tailwindcss" source(none);
 @import "./community.css";
+@import "./archive.css";
 @source ".";
 @source "../components";
 @source "../static-site";

@@ -8,19 +8,22 @@ import { homePath, isPublicPages, MAIN_SITE } from "@/lib/site-runtime";
 import { DemoImage, DemoReadingGuide } from "@/components/demo-image";
 import { CommunityHub, Portal, hubTitles, type HubView } from "@/components/community-hub";
 import { GovernancePanel } from "@/components/governance-panel";
+import { CollectionHome } from "@/components/collection-home";
+import { SourceCatalog } from "@/components/source-catalog";
 import { KnowledgeWorkbench } from "@/components/knowledge-workbench";
 import { MemberCenter } from "@/components/member-center";
 import { CollaborationPanel } from "@/components/collaboration-panel";
 import { LIBRARIES,libraryById,libraryContent } from "@/lib/libraries";
 import { canRead, canUseAI } from "@/lib/governance";
 
-type View = "explore" | "ask" | "contribute" | "members" | HubView;
+type View = "home" | "catalog" | "explore" | "ask" | "contribute" | "members" | HubView;
 function RegionIcon({ region }: {region: string}) {
   return region === "新屋" ? <Waves /> : region === "楊梅" ? <Archive /> : region === "平鎮" ? <Leaf /> : <BookOpen />;
 }
 export default function Home() {
   const publicPages = isPublicPages();
-  const [view, setView] = useState<View>("explore");
+  const [catalogSeed,setCatalogSeed]=useState({library:"",query:""});
+  const [view, setView] = useState<View>("home");
   const [documents, setDocuments] = useState<KnowledgeDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -53,7 +56,7 @@ export default function Home() {
     catch (err) { setError((err as Error).message); } finally { setLoading(false); }
   }
   async function refreshSession(){const data=await api<{editor:boolean;reviewer?:boolean}>("/api/session");setEditor(data.editor);setReviewer(!!data.reviewer);}
-  useEffect(() => { const v=new URLSearchParams(location.search).get("view");if(v==="members"||v==="contribute")setView(v);void load(false); void refreshSession().catch(() => {}); }, []); // initial durable data load
+  useEffect(() => { const v=new URLSearchParams(location.search).get("view");if(v&&["home","catalog","members","contribute","ask","explore","wiki","journal","lab","tools","governance"].includes(v))setView(v as View);const params=new URLSearchParams(location.search);setCatalogSeed({library:params.get("library")??"",query:params.get("q")??""});void load(false); void refreshSession().catch(() => {}); }, []); // initial durable data load
   useEffect(() => { const id = new URLSearchParams(location.search).get("document"); if (id) void openDocument(id); }, []);
   useEffect(() => { if (detail) detailClose.current?.focus(); }, [detail]);
   useEffect(() => { if (!toast) return; const timer = setTimeout(() => setToast(""), 7000); return () => clearTimeout(timer); }, [toast]);
@@ -106,7 +109,8 @@ export default function Home() {
     try { await api("/api/session", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({key}) }); setEditor(true); void refreshSession(); setKey(""); setLogin(false); setToast("已登入，可收錄與編輯成果。"); }
     catch (err) { setError((err as Error).message); }
   }
-  function changeView(value: View) { setView(value); setMenu(false); setError(""); }
+  function changeView(value: View) { setView(value); setMenu(false); setError("");const u=new URL(location.href);u.searchParams.set("view",value);u.searchParams.delete("library");u.searchParams.delete("q");history.replaceState(null,"",u); }
+  function browseCollection(library="",query=""){setCatalogSeed({library,query});changeView("catalog");const u=new URL(location.href);if(library)u.searchParams.set("library",library);if(query)u.searchParams.set("q",query);history.replaceState(null,"",u);}
   const filtered = documents.filter(d => (!libraryFilter||d.library===libraryFilter) && (!region || d.region === region) && (!category || d.category === category) && (includeDemo || !d.isDemo));
   const published = documents.filter(canRead);
 
@@ -115,7 +119,9 @@ export default function Home() {
       <a className="brand" href={homePath()} aria-label="新楊平在地知識庫首頁"><span className="brand-mark"><BookOpen size={27}/></span><span><strong>新楊平</strong><small>社區大學 · 在地知識庫</small></span></a>
       <div className="sidebar-caption">地方，從理解開始</div>
       <nav aria-label="主要導覽">
-        <button className={view === "explore" ? "nav-link active" : "nav-link"} onClick={() => changeView("explore")}><FolderOpen/>探索知識</button>
+        <button className={view === "home" ? "nav-link active" : "nav-link"} onClick={()=>changeView("home")}><BookOpen/>知識庫首頁</button>
+        <button className={view === "catalog" ? "nav-link active" : "nav-link"} onClick={()=>browseCollection()}><Archive/>教師成果館藏</button>
+        <button className={view === "explore" ? "nav-link active" : "nav-link"} onClick={() => changeView("explore")}><FolderOpen/>知識紀錄</button>
         <button className={view === "ask" ? "nav-link active" : "nav-link"} onClick={() => changeView("ask")}><MessageSquareText/>語意問答</button>
         {(Object.keys(hubTitles) as HubView[]).map(v => <button key={v} className={view === v ? "nav-link active" : "nav-link"} onClick={() => changeView(v)}><BookOpen/>{hubTitles[v]}</button>)}
         <button className={view === "members" ? "nav-link active" : "nav-link"} onClick={() => changeView("members")}><FolderOpen/>會員與共筆</button>
@@ -128,10 +134,11 @@ export default function Home() {
     </aside>
     {menu && <button className="sidebar-backdrop" aria-label="關閉導覽" onClick={() => setMenu(false)}/>}
     <main className="main">
-      <header className="topbar"><div className="breadcrumb"><button className="menu-button icon-button" aria-label="開啟導覽" onClick={() => setMenu(true)}><Menu/></button><span>在地知識庫</span><span className="crumb-slash">/</span><strong>{view === "explore" ? "探索知識" : view === "ask" ? "語意問答" : view === "contribute" ? "成果收錄" : view === "members" ? "會員與共筆" : hubTitles[view as HubView]}</strong></div>{publicPages ? <a className="login-button" href={MAIN_SITE} target="_blank" rel="noopener noreferrer"><LockKeyhole size={16}/>主系統登入</a> : <button className="login-button" onClick={()=>changeView("members")}><LockKeyhole size={16}/>{editor?"會員工作區":"會員登入／申請"}</button>}</header>
+      <header className="topbar"><div className="breadcrumb"><button className="menu-button icon-button" aria-label="開啟導覽" onClick={() => setMenu(true)}><Menu/></button><span>在地知識庫</span><span className="crumb-slash">/</span><strong>{view === "home" ? "首頁" : view === "catalog" ? "教師成果館藏" : view === "explore" ? "知識紀錄" : view === "ask" ? "語意問答" : view === "contribute" ? "成果收錄" : view === "members" ? "會員與共筆" : hubTitles[view as HubView]}</strong></div>{publicPages ? <a className="login-button" href={MAIN_SITE} target="_blank" rel="noopener noreferrer"><LockKeyhole size={16}/>主系統登入</a> : <button className="login-button" onClick={()=>changeView("members")}><LockKeyhole size={16}/>{editor?"會員工作區":"會員登入／申請"}</button>}</header>
       <div className="workspace">
-        {publicPages && <div className="collection-note"><BookOpen size={20}/><p><strong>公開展示版。</strong>可瀏覽六份示範紀錄、語意檢索及整理回答。正式成果與附件請至 <a href={MAIN_SITE} target="_blank" rel="noopener noreferrer">主系統</a> 收錄；本頁不會自動同步主系統的新資料。</p></div>}
-        {view === "explore" && <Portal go={changeView}/>}
+        {publicPages && view!=="home" && <div className="collection-note"><BookOpen size={20}/><p><strong>館藏公開展示。</strong>可瀏覽教師來源目錄；原文校訂、會員共筆與授權審閱請至 <a href={MAIN_SITE} target="_blank" rel="noopener noreferrer">主系統</a>。本批目錄盤點於 2026-12-06。</p></div>}
+        {view === "home" && <CollectionHome browse={browseCollection} go={changeView}/>}
+        {view === "catalog" && <SourceCatalog key={catalogSeed.library+catalogSeed.query} initialLibrary={catalogSeed.library} initialQuery={catalogSeed.query} editor={editor} openDocument={id=>void openDocument(id)}/> }
         {view in hubTitles && <CommunityHub view={view as HubView} documents={documents} open={id=>void openDocument(id)} ask={value=>{changeView("ask");setText(value);setResults(null);}} go={changeView} editor={editor} publicPages={publicPages}/>}
         {(view === "explore" || view === "ask") && <>
           <div className="page-heading"><div><div className="eyebrow">SYP COMMUNITY KNOWLEDGE</div><h1>{view === "ask" ? "向地方知識提問" : "探索我們生活的地方"}</h1><p>{view === "ask" ? "用自己的話提問，從教學與田野的紀錄中尋找答案。" : "讓教學的成果與田野的發現，在這裡持續累積。"}</p></div><button className="outline-button heading-action" onClick={() => changeView("contribute")}><Plus size={18}/>收錄成果</button></div>

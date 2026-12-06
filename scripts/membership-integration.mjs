@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+const teacherCatalog=JSON.parse(readFileSync("lib/teacher-catalog.json","utf8"));
+const source=teacherCatalog.files[0];
 const base=process.env.TEST_BASE_URL||"http://127.0.0.1:5174";
 if(!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(base))throw new Error("Only local disposable test data is permitted.");
 const key=readFileSync(".local-editor-key.txt","utf8").trim();
@@ -19,12 +21,15 @@ try{
  const alice=`teacher-a-${token}`,bob=`teacher-b-${token}`,expert=`reviewer-${token}`;identities.push(alice,bob,expert);
  let r=await call("/api/members","POST",{...headers(alice),Origin:"https://attacker.example"},{name:"本機測試"});check(r.status===403,"Cross-origin membership requests blocked");
  for(const id of identities){r=await call("/api/members","POST",headers(id),{name:id});check(r.status===200&&r.data.member.state==="pending","Registration cannot self-approve");}
- const fixture={title:"本機共筆測試",summary:"僅供本機驗證的共筆草稿資料。",content:"這是本機共筆權限與版本衝突測試資料，不代表任何真實人物或地方調查成果。",region:"楊梅",category:"田野紀錄",author:"本機測試者",course:"測試",recordedAt:"",tags:[],sourceUrl:"",license:"保留所有權利",consent:false,status:"draft",library:"memory",libraryFields:{"年代與時間軸":"測試年代"},model:"Xenova/multilingual-e5-small",chunks:[],aiPreparation:false};
+ const fixture={title:"本機共筆測試",summary:"僅供本機驗證的共筆草稿資料。",content:"這是本機共筆權限與版本衝突測試資料，不代表任何真實人物或地方調查成果。",region:"楊梅",category:"田野紀錄",author:"本機測試者",course:"測試",recordedAt:"",tags:[],sourceUrl:source.sourceUrl,license:"保留所有權利",consent:false,status:"draft",library:"memory",libraryFields:{"年代與時間軸":"測試年代"},model:"Xenova/multilingual-e5-small",chunks:[],aiPreparation:false};
  r=await call("/api/documents","POST",headers(alice),fixture);check(r.status===401,"Pending members cannot write");
  r=await call("/api/members","PATCH",headers(alice),{id:alice,role:"teacher",state:"active"});check(r.status===403,"Members cannot grant their own role");
  for(const id of identities){r=await call("/api/members","PATCH",admin,{id,role:id===expert?"reviewer":"teacher",state:"active"});check(r.status===200,"Admin approves individual member");}
  r=await call("/api/members","GET",headers(alice));check(r.data.members.length===0,"Teacher cannot list private member directory");
  r=await call("/api/documents","POST",headers(alice),fixture);const id=r.data.id;ids.push(id);check(r.status===201&&id,"Teacher creates private owned draft");
+ r=await call(`/api/source-files/${source.id}/drafts`);check(r.status===401,"Anonymous cannot discover teacher draft links");
+ r=await call(`/api/source-files/${source.id}/drafts`,"GET",headers(alice));check(r.status===200&&r.data.documents.some(d=>d.id===id),"Source catalog resolves an owner's private draft");
+ r=await call(`/api/source-files/${source.id}/drafts`,"GET",headers(bob));check(r.status===200&&!r.data.documents.some(d=>d.id===id),"Source catalog does not leak another teacher's draft links");
  const owner=(await call(`/api/documents/${id}`,"GET",headers(alice))).data;check(owner.library==="memory"&&owner.libraryFields["年代與時間軸"]==="測試年代","Library schema round trips in D1");
  r=await call(`/api/documents/${id}`,"GET",headers(bob));check(r.status===404,"Uninvited teacher cannot read another draft");
  r=await call("/api/documents?manage=1","GET",headers(bob));check(!r.data.documents.some(d=>d.id===id),"Management list respects ownership");

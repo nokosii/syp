@@ -3,10 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "新楊平在地知識庫｜新楊平社區大學",
-  description: "收錄新屋、楊梅、平鎮的教學與田野成果，以語意檢索串連地方知識，讓每一個回答都能回到來源。",
-  other: {
-    "codex-preview": "development",
-  },
+  description: "從新屋、楊梅、平鎮出發，典藏教師與學員的研究、刊物、綠活圖與地方故事。六大庫串連真實來源，讓地方知識持續生長。",
   icons: {
     icon: "/favicon.svg",
     shortcut: "/favicon.svg",
