@@ -14,7 +14,7 @@ export const collectionItems:CatalogItem[]=teacherFiles.flatMap(f=>{
 });
 export function groupKnowledgeDocuments(documents:KnowledgeDocument[]):KnowledgeDocument[]{
  const seen=new Set<string>(),out:KnowledgeDocument[]=[];
- for(const d of documents){const b=bookForSourceUrl(d.sourceUrl);if(!b){out.push(d);continue;}if(seen.has(b.id))continue;seen.add(b.id);const parts=documents.filter(x=>bookForSourceUrl(x.sourceUrl)?.id===b.id);out.push({...d,title:b.title,summary:b.description+' 文字辨識初稿待教師校訂。',chunkCount:parts.reduce((n,x)=>n+(x.chunkCount??0),0)});}
+ for(const d of documents){const b=bookForSourceUrl(d.sourceUrl),source=teacherFiles.find(f=>f.sourceUrl===d.sourceUrl);if(!b&&!source){out.push(d);continue;}const key=b?.id??'source:'+source!.id;if(seen.has(key))continue;seen.add(key);const parts=documents.filter(x=>b?bookForSourceUrl(x.sourceUrl)?.id===b.id:x.sourceUrl===d.sourceUrl);out.push({...d,title:b?.title??source!.title,summary:b?b.description+' 文字辨識初稿待教師校訂。':d.summary,chunkCount:parts.reduce((n,x)=>n+(x.chunkCount??0),0)});}
  return out;
 }
 export interface BookStatus{id:string;title:string;ready:boolean;pages:number;size:number;sourceCount:number;sha256?:string}

@@ -20,3 +20,8 @@ test('Public browsing shows one book without mutating precise source records or 
 test('Map revisions and newspaper issues are not mistaken for pages of one book',()=>{
  for(const f of teacherFiles.filter(f=>f.series==='公民新聞報'||f.filename.startsWith('乙未導覽地圖')))assert.equal(bookForSourceUrl(f.sourceUrl),undefined);
 });
+test('RAG text segments from a single known PDF also share one browsing card',()=>{
+ const source=teacherFiles.find(f=>f.filename==='書冊-客閩諺語對應.pdf');assert(source);
+ const records=[1,2].map(i=>({id:'part-'+i,title:source.title+'（原文 '+i+'/2）',sourceUrl:source.sourceUrl,chunkCount:4,tags:[]}));
+ const visible=groupKnowledgeDocuments(records);assert.equal(visible.length,1);assert.equal(visible[0].title,source.title);assert.equal(visible[0].chunkCount,8);assert.equal(records.length,2);
+});

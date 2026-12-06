@@ -9,6 +9,7 @@ import {CommunityBoard,CommunityDiscussion,ShareButtons} from "@/components/comm
 import { CommunityHub, Portal, hubTitles, type HubView } from "@/components/community-hub";
 import { GovernancePanel } from "@/components/governance-panel";
 import { CollectionHome } from "@/components/collection-home";
+import {teacherFiles} from "@/lib/teacher-collection";
 import { SourceCatalog } from "@/components/source-catalog";
 import { KnowledgeWorkbench } from "@/components/knowledge-workbench";
 import { MemberCenter } from "@/components/member-center";
@@ -93,7 +94,7 @@ export default function Home() {
     } catch (err) { setError((err as Error).message); } finally { setBusy(false); setProgress(""); }
   }
   async function openDocument(id: string,original=false) {
-    try { const d=await api<KnowledgeDocument>(`/api/documents/${id}`),book=bookForSourceUrl(d.sourceUrl);if(book&&!original&&!manage){setDetail(null);setBookDetail(book.id);}else{setBookDetail(null);setDetail(d);} }
+    try { const d=await api<KnowledgeDocument>(`/api/documents/${id}`),book=bookForSourceUrl(d.sourceUrl);if(book&&!original&&!manage){setDetail(null);setBookDetail(book.id);}else if(!original&&!manage&&teacherFiles.some(f=>f.sourceUrl===d.sourceUrl)){const f=teacherFiles.find(f=>f.sourceUrl===d.sourceUrl)!;setDetail(null);browseCollection(f.library,f.title);const u=new URL(location.href);u.searchParams.set("source",f.id);history.replaceState(null,"",u);}else{setBookDetail(null);setDetail(d);} }
     catch (err) { setError((err as Error).message); }
   }
   async function generateAnswer() {
@@ -111,7 +112,7 @@ export default function Home() {
     try { await api("/api/session", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({key}) }); setEditor(true); void refreshSession(); setKey(""); setLogin(false); setToast("已登入，可收錄與編輯成果。"); }
     catch (err) { setError((err as Error).message); }
   }
-  function changeView(value: View) { setView(value); setMenu(false); setError("");const u=new URL(location.href);u.searchParams.set("view",value);u.searchParams.delete("library");u.searchParams.delete("q");u.searchParams.delete("book");history.replaceState(null,"",u); }
+  function changeView(value: View) { setView(value); setMenu(false); setError("");const u=new URL(location.href);u.searchParams.set("view",value);u.searchParams.delete("library");u.searchParams.delete("q");u.searchParams.delete("book");u.searchParams.delete("source");history.replaceState(null,"",u); }
   function browseCollection(library="",query=""){setCatalogSeed({library,query});changeView("catalog");const u=new URL(location.href);if(library)u.searchParams.set("library",library);if(query)u.searchParams.set("q",query);history.replaceState(null,"",u);}
   const browseDocuments=manage?documents:groupKnowledgeDocuments(documents);
   const filtered = browseDocuments.filter(d => (!libraryFilter||d.library===libraryFilter) && (!region || d.region === region) && (!category || d.category === category) && !d.isDemo);
