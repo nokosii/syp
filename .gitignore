@@ -51,3 +51,5 @@ next-env.d.ts
 /.test-output/
 /.pages-dist/
 *.tsbuildinfo
+__pycache__/
+*.pyc
