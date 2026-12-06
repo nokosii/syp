@@ -1,10 +1,11 @@
 """Local resumable OCR: preserves page artwork, adds invisible searchable text.
 Originals and OCR output stay in ignored work state; no credentials are used.
 """
-import argparse,concurrent.futures,json,pathlib,time,threading,hashlib,io,re,os
+import argparse,concurrent.futures,json,pathlib,time,threading,hashlib,io,re,os,sys,multiprocessing
 os.environ.setdefault('OMP_NUM_THREADS','1')
 os.environ.setdefault('OPENBLAS_NUM_THREADS','1')
 os.environ.setdefault('MKL_NUM_THREADS','1')
+if os.environ.get('SYP_ORT_PATH'):sys.path.insert(0,str(pathlib.Path(os.environ['SYP_ORT_PATH']).resolve()))
 import pymupdf as fitz
 import numpy as np
 import cv2
@@ -14,9 +15,21 @@ from rapidocr_onnxruntime import RapidOCR
 
 ROOT=pathlib.Path('.sites-runtime/ebooks-2026-12-06')
 LOCAL=threading.local()
+USE_GPU=False
 FONT=fitz.Font('cjk')
+def configure_worker(gpu):
+ global USE_GPU
+ USE_GPU=gpu
+ if not gpu:return
+ import onnxruntime as ort
+ from rapidocr_onnxruntime.utils.infer_engine import OrtInferSession
+ original=OrtInferSession._init_sess_opts
+ def options(config):
+  settings=original(config);settings.enable_mem_pattern=False;settings.execution_mode=ort.ExecutionMode.ORT_SEQUENTIAL;return settings
+ OrtInferSession._init_sess_opts=staticmethod(options)
+
 def engine():
- if not hasattr(LOCAL,'ocr'):LOCAL.ocr=RapidOCR(intra_op_num_threads=2,inter_op_num_threads=1,det_limit_side_len=1100,rec_batch_num=16,text_score=.55)
+ if not hasattr(LOCAL,'ocr'):LOCAL.ocr=RapidOCR(intra_op_num_threads=1 if USE_GPU else 2,inter_op_num_threads=1,det_limit_side_len=1100,rec_batch_num=16,text_score=.55,det_use_dml=USE_GPU,cls_use_dml=USE_GPU,rec_use_dml=USE_GPU)
  return LOCAL.ocr
 def atomic(p,value):
  p.parent.mkdir(parents=True,exist_ok=True);tmp=p.with_suffix('.tmp');tmp.write_text(json.dumps(value,ensure_ascii=False,indent=2),'utf8');tmp.replace(p)
@@ -52,6 +65,7 @@ def process_page(task):
     pg=src[index];scale=min(2.5,3000/max(pg.rect.width,pg.rect.height));pix=pg.get_pixmap(matrix=fitz.Matrix(scale,scale),alpha=False);im=Image.frombytes('RGB',[pix.width,pix.height],pix.samples)
    else:im=Image.open(original).convert('RGB');im.thumbnail((5500,5500))
    lines=ocr_image(im);data={'page':index+1,'method':'ocr','width':im.width,'height':im.height,'text':'\n'.join(l['text'] for l in lines),'lines':lines}
+  data['backend']='DirectML' if USE_GPU else 'CPU'
   atomic(cache,data)
   print(json.dumps({'source':ident,'page':index+1,'method':data['method'],'characters':len(data['text'])}),flush=True)
  finally:
@@ -110,7 +124,12 @@ def process(item):
  result={'id':ident,'title':item['title'],'sourceUrl':item['sourceUrl'],'pages':count,'ocrPages':ocrpages,'characters':len(text),'volumes':volumes,'status':'ocr-draft','seconds':round(time.time()-start,1)}
  atomic(receipt,result);return result
 def main():
- ap=argparse.ArgumentParser();ap.add_argument('--workers',type=int,default=4);ap.add_argument('--watch',action='store_true');args=ap.parse_args()
+ ap=argparse.ArgumentParser();ap.add_argument('--workers',type=int,default=4);ap.add_argument('--watch',action='store_true');ap.add_argument('--gpu',action='store_true');args=ap.parse_args()
+ if not 1<=args.workers<=12:ap.error('--workers must be between 1 and 12')
+ if args.gpu:
+  import onnxruntime
+  if 'DmlExecutionProvider' not in onnxruntime.get_available_providers():ap.error('--gpu requires onnxruntime-directml; SYP_ORT_PATH may point to an isolated installation')
+  if args.workers>4:ap.error('--gpu supports at most four worker processes')
  items=json.loads((ROOT/'pending.json').read_text('utf8'));done=set()
  while True:
   ready=[x for x in items if x['id'] not in done and (ROOT/'originals'/(x['id']+('.pdf' if x['mime']=='application/pdf' else '.jpg'))).exists()]
@@ -131,7 +150,9 @@ def main():
    if not result.get('waiting'):done.add(ident);print(json.dumps({'completed':len(done),'id':ident,'characters':result['characters'],'pages':result['pages']}),flush=True)
   for ident,left in remaining.items():
    if not left:finish(ident)
-  with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
+  # MuPDF is not thread safe. Each spawned process owns its document handles,
+  # model sessions and native state; assembly stays in the parent process.
+  with concurrent.futures.ProcessPoolExecutor(max_workers=args.workers,mp_context=multiprocessing.get_context('spawn'),initializer=configure_worker,initargs=(args.gpu,)) as pool:
    for future in concurrent.futures.as_completed([pool.submit(process_page,t) for t in tasks]):
     ident=future.result();remaining[ident]-=1
     if remaining[ident]==0:finish(ident)

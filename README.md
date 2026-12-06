@@ -148,19 +148,23 @@ GitHub Pages 展示六種表單與匯入預览，不提供會員寫入。主系�
 一次性處理腳本 `scripts/prepare-teacher-catalog.mjs` 與 `scripts/import-teacher-drafts.mjs` 只使用工作區中已由 Drive 工具取得的資料；輸入、原文、匯入收據位於忽略的 `.sites-runtime/drive-ingest-2026-12-06/`。已完成的批次重跑會保留現有草稿及人工修訂，不建立重複文件。這不是自動同步作業，後續雲端新增或更改需另行盤點。公開頁與主系統使用相同目錄快照；GitHub Pages 透過限定匿名讀取的 CORS 介面讀取已公開全文及檢索，沒有複製私有草稿或登入憑證。
 
 
-已授權教師原文的 RAG 採分頁掃描向量（每頁 256 段），並逐頁合併最佳六段及每篇兩段上限，避免 Worker 一次載入全庫向量。全站索引上限 10,000 段，範例與教師正式資料分別使用 0.84／0.87 的語意相似度門檻；門檻不是正確率。以客閩諺語拼音、謝佩樺藍染及公民新聞採訪驗證實際來源，無關的火星推進器問題應不產生證據。
+已授權教師原文的 RAG 採分頁掃描向量（每頁 256 段），並逐頁合併最佳六段及每篇兩段上限，避免 Worker 一次載入全庫向量。全站索引上限 30,000 段，教師正式資料使用 0.87 的語意相似度門檻；門檻不是正確率。以客閩諺語拼音、謝佩樺藍染及公民新聞採訪驗證實際來源，無關的火星推進器問題應不產生證據。
 
-`/api/public/documents`、單篇原文、來源對應公開篇目及 `/api/public/search` 提供匿名公開讀取橋接。橋接移除呼叫者身份、維護金鑰與管理查詢，CORS 只允許 `https://nokosii.github.io` 且不共享 cookies。私人稿仍由原本的會員 API 保護，公開決策撤回後會立即從主系統及 GitHub 版的讀取／檢索排除。靜態範例只作無網路時的備援，仍明確標示示範。
+`/api/public/documents`、單篇原文、來源對應公開篇目及 `/api/public/search` 提供匿名公開讀取橋接。橋接移除呼叫者身份、維護金鑰與管理查詢，CORS 只允許 `https://nokosii.github.io` 且不共享 cookies。私人稿仍由原本的會員 API 保護，公開決策撤回後會立即從主系統及 GitHub 版的讀取／檢索排除。連線失敗時明確顯示錯誤，不以示範紀錄替代正式館藏。
 
 ## PDF 電子書與 OCR
 
 `scripts/prepare-searchable-ebooks.py` 在本機逐頁讀取原稿，沿用既有文字層或以 RapidOCR / ONNX Runtime 辨識。產出的 PDF 保留可見原稿版面，加入隱藏文字層及書籍資訊，大型書冊另附原稿頁碼書籤；大型原稿分成每冊 10 MB 以下的閱讀版本。原始檔不改寫。OCR 結果及文字框座標保留於忽略的工作目錄，供後續人工校訂。
+
+逐頁處理使用獨立子程序，避免 MuPDF 在多執行緒共用原生狀態造成中斷。預設 CPU：`python scripts/prepare-searchable-ebooks.py --workers 4 --watch`。Windows 可將 `SYP_ORT_PATH` 設為隔離安裝的 `onnxruntime-directml` 目錄，再加上 `--gpu --workers 2`；DirectML 使用循序推論並關閉 memory patterns，每個程序各自持有模型。逐頁快取可在中斷後續跑；完成收據與 PDF 仍需經 `scripts/verify-searchable-ebooks.py` 核對。
 
 `scripts/publish-searchable-ebooks.mjs --authorized --watch` 僅限已確認授權的本批來源：以冪等識別碼建立正式草稿、核對版本、加入索引及 R2 電子書，最後透過既有治理 API 登錄公開與 AI 許可。可辨識文字偏少的封面仍提供 PDF，但不作為 AI 證據。原文、PDF、向量、金鑰及匯入收據不提交 Git。
 
 整本電子書的任一來源分篇撤回或轉為非公開時，目錄及直接下載均停止公開整本 PDF。`node scripts/ebook-integration.mjs` 在本機驗證此規則；不會對正式網站寫入測試資料。授權登錄不等於教師已核對 OCR 正確性。
 
 `GET /api/public/collection-status` 提供不含私人身份的公開電子書完成數、頁數及來源識別碼。首頁與館藏每分鐘更新；任一分篇撤回時整本書不列入公開完成數。館藏可篩選「可閱讀 PDF 電子書」。
+
+2026-12-06 本批 114 份影像、掃描及大型來源已完成轉製：共 735 頁、136 冊閱讀 PDF。逐冊核對檔案大小與 SHA-256、頁數、來源 metadata、原稿影像及可搜尋文字層。原稿中的照片頁、空白頁和封底照原樣保存；OCR 內容仍待教師校訂，公開狀態以即時目錄為準。
 
 ## 留言、按讚與分享
 
