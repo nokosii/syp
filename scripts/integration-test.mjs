@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 const base = process.env.TEST_BASE_URL || "http://127.0.0.1:5173";
 if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(base)) throw new Error("Integration mutations are restricted to a local test server.");
 const key = readFileSync(".local-editor-key.txt", "utf8").trim();
-const index = JSON.parse(readFileSync("lib/demo-index.json", "utf8"));
+const index = JSON.parse(readFileSync("tests/fixtures/retrieval-index.json", "utf8"));
 const queries = JSON.parse(readFileSync("tests/semantic-queries.json", "utf8"));
 const headers = { "Content-Type": "application/json", Authorization: `Bearer ${key}` };
 let checks = 0, id;
@@ -16,9 +16,9 @@ const request = async (path, options = {}) => {
 function check(condition, message) { assert.ok(condition, message); console.log(`PASS ${message}`); checks++; }
 try {
   let r = await request("/api/demo", { method: "POST", headers });
-  check(r.status === 200 && r.data.inserted === 0, "Demo initialization is idempotent");
+  check(r.status === 410, "Retired demonstration seed endpoint cannot recreate fictional data");
   r = await request("/api/documents");
-  check(r.status === 200 && r.data.documents.length >= 6, "Published documents persist in D1");
+  check(r.status === 200 && r.data.documents.every(d=>!d.isDemo), "Public listing excludes every retired demonstration");
   r = await request("/api/documents?manage=1");
   check(r.status === 401, "Anonymous visitors cannot view management listing");
   r = await request("/api/documents", { method: "POST", headers: { "Content-Type": "application/json", Origin: base }, body: "{}" });
@@ -118,7 +118,7 @@ try {
   for (const [i, expected] of [[0,"demo-coast"],[1,"demo-river"],[2,"demo-language"]]) {
     const q = queries[i];
     r = await request("/api/search",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(q)});
-    check(r.status === 200 && r.data.mode === "semantic" && r.data.results[0]?.documentId === expected, `Semantic paraphrase ${i + 1} retrieves correct Chinese source`);
+    check(r.status === 200 && r.data.mode === "semantic" && !r.data.results.some(x=>x.documentId===expected||x.isDemo), `Semantic query ${i + 1} cannot retrieve retired examples`);
   }
   const unrelated = queries[3];
   r = await request("/api/search", { method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(unrelated) });

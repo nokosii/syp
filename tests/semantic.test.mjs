@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { chunkText, cosine, EMBEDDING_MODEL, validEmbedding, formatRagAnswer } from "../lib/knowledge.ts";
-const index = JSON.parse(readFileSync(new URL("../lib/demo-index.json", import.meta.url)));
+const index = JSON.parse(readFileSync(new URL("./fixtures/retrieval-index.json", import.meta.url)));
 const queries = JSON.parse(readFileSync(new URL("./semantic-queries.json", import.meta.url)));
 test("Stored Chinese source index is traceable and compatible with the query model", () => {
   assert.equal(index.model, EMBEDDING_MODEL);

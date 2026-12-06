@@ -1,4 +1,4 @@
-import type { KnowledgeDocument } from "./knowledge";
+import type { KnowledgeDocument } from "../../lib/knowledge";
 const base = { author: "示範編輯團隊", course: "系統操作示範", recordedAt: "", sourceUrl: "", license: "僅供教學研究，引用請註明來源", consent: true, status: "published" as const, isDemo: true, createdAt: "2026-10-02T00:00:00.000Z", updatedAt: "2026-10-02T00:00:00.000Z" };
 // Original instructional examples, never presented as actual school research or interviews.
 export const demoDocuments: KnowledgeDocument[] = [

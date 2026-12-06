@@ -14,7 +14,8 @@ test('permission to read does not imply permission to use AI',()=>{
  assert.equal(canUseAI(doc),true);
  assert.equal(canUseAI({...doc,governance:{...doc.governance,accessLevel:'editor'}}),false);
 });
-test('explicit demos remain available but still require consent and published status',()=>{
- assert.equal(canUseAI({...doc,isDemo:true,governance:undefined}),true);
+test('retired demonstration records cannot be read or indexed',()=>{
+ assert.equal(canRead({...doc,isDemo:true}),false);
+ assert.equal(canUseAI({...doc,isDemo:true,governance:undefined}),false);
  assert.equal(canUseAI({...doc,isDemo:true,consent:false}),false);
 });

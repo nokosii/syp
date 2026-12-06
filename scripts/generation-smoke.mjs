@@ -2,7 +2,7 @@ import { pipeline, env } from "@huggingface/transformers";
 import { readFileSync, writeFileSync } from "node:fs";
 import { ragMessages, formatRagAnswer } from "../lib/knowledge.ts";
 env.cacheDir = ".model-cache";
-const index = JSON.parse(readFileSync("lib/demo-index.json", "utf8"));
+const index = JSON.parse(readFileSync("tests/fixtures/retrieval-index.json", "utf8"));
 const doc = index.documents.find(d => d.id === "demo-coast");
 const sources = doc.chunks.map((c, i) => ({...c,title:doc.title,position:i,isDemo:true}));
 console.log("Loading the browser RAG generation model for a CPU smoke check…");
