@@ -8,9 +8,9 @@ test("Teacher catalogue contains all 198 grounded Drive resources across six lib
  for(const [library,count] of Object.entries(expected))assert.equal(catalog.files.filter(f=>f.library===library).length,count);
  for(const f of catalog.files){const u=new URL(f.sourceUrl);assert.equal(u.hostname,"drive.google.com");assert.ok(u.pathname.includes(`/d/${f.id}/`));assert.ok(f.filename&&f.title&&f.size>0);}
 });
-test("Public catalogue contains metadata without imported originals, private drafts or vectors",()=>{
+test("Public catalogue contains metadata without original text, private drafts or vectors",()=>{
  assert.equal(catalog.files.filter(f=>f.extraction==="extracted").length,84);
- for(const f of catalog.files){assert.equal(f.rights,"全文與 AI 使用待審閱");for(const k of ["content","chunks","embedding","documentIds","email","token"])assert.equal(k in f,false);}
+ for(const f of catalog.files){assert.equal(f.rights,"已確認公開與 AI 使用；文字仍待校訂或整理");for(const k of ["content","chunks","embedding","documentIds","email","token"])assert.equal(k in f,false);}
  assert.ok(catalog.files.some(f=>f.extraction==="pending-extraction"&&f.size>80*1048576));
 });
 test("All six genuine preview assets are present and small enough for web delivery",()=>{

@@ -42,6 +42,10 @@ try {
   check(r.status === 201 && !!id, "Draft and validated vectors are saved atomically");
   r = await request(`/api/documents/${id}`);
   check(r.status === 404, "Draft detail is hidden from visitors");
+  r=await request("/api/public/documents?manage=1",{headers});
+  check(r.status===200&&!r.data.documents.some(d=>d.id===id),"Public bridge strips maintenance credentials and management parameters");
+  r=await request(`/api/public/documents/${id}`,{headers});
+  check(r.status===404,"Public bridge never exposes a private source even with caller credentials");
   r = await request(`/api/documents/${id}`, { headers });
   check(r.status === 200 && r.data.content === fixture.content && !r.data.isDemo, "Editor reads complete original and cannot set demo flag");
   r = await request("/api/documents");

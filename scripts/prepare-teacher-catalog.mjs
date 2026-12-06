@@ -14,7 +14,7 @@ const catalog=files.map(f=>{
  const year=/^20\d\d/.test(series)?series.slice(0,4):"";
  const named=/客家研究/.test(series)?(title.match(/^([\u3400-\u9fff]{2,4})[-＿_]/)?.[1]??title.match(/[-－]([\u3400-\u9fff]{2,4})$/)?.[1]??title.match(/[（(]([\u3400-\u9fff]{2,4})[）)]$/)?.[1]??""):"";
  const author=f.id==="14DY0XU5XSo9ckTWXjnlDYw85mJsNkhyX"?"賴文英（總編輯）":f.id==="1Bs3ySkQ913_TE4Yh5VuqOsEqYlsOHjW7"?"謝佩樺（傳藝師）；唐春榮（文）":named;
- return {id:f.id,title,filename:f.title,library:f.library,series,mime:f.mime_type,size:Number(f.size),sourceUrl:f.url,sourceModifiedAt:f.modified_time,year,author,description:descriptions[f.id]??`${series}的教師提供資料。保留原始檔名與來源，供閱讀、課程使用與後續校訂。`,extraction:states.find(s=>s.id===f.id)?.extraction??f.extraction,textLength:f.textLength,cover:covers[f.library],rights:"全文與 AI 使用待審閱"};
+ return {id:f.id,title,filename:f.title,library:f.library,series,mime:f.mime_type,size:Number(f.size),sourceUrl:f.url,sourceModifiedAt:f.modified_time,year,author,description:descriptions[f.id]??`${series}的教師提供資料。保留原始檔名與來源，供閱讀、課程使用與後續校訂。`,extraction:states.find(s=>s.id===f.id)?.extraction??f.extraction,textLength:f.textLength,cover:covers[f.library],rights:"已確認公開與 AI 使用；文字仍待校訂或整理"};
 }).sort((a,b)=>a.library.localeCompare(b.library)||b.year.localeCompare(a.year)||a.title.localeCompare(b.title,"zh-Hant",{numeric:true}));
 writeFileSync("lib/teacher-catalog.json",JSON.stringify({sourceFolder:"https://drive.google.com/drive/folders/18TFudW1vntO8f7JELon8_9riKOmBcMvP",inventoriedAt:"2026-12-06",files:catalog},null,2)+"\n");
-console.log(`Prepared ${catalog.length} source records; ${catalog.filter(f=>f.extraction==="extracted").length} readable files. Full text remains private.`);
+console.log(`Prepared ${catalog.length} source records; ${catalog.filter(f=>f.extraction==="extracted").length} readable files. Full text is excluded from the public metadata snapshot.`);

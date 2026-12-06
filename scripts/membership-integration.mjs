@@ -18,6 +18,8 @@ async function call(path,method="GET",h={},body){
 }
 function check(v,message){assert.ok(v,message);console.log("PASS",message);checks++;}
 try{
+ let preflight=await fetch(base+"/api/public/search",{method:"OPTIONS",headers:{Origin:"https://nokosii.github.io","Access-Control-Request-Method":"POST","Access-Control-Request-Headers":"Content-Type"}});
+ check(preflight.status===204&&preflight.headers.get("access-control-allow-origin")==="https://nokosii.github.io"&&!preflight.headers.has("access-control-allow-credentials"),"Public bridge permits Pages preflight without credential sharing");
  const alice=`teacher-a-${token}`,bob=`teacher-b-${token}`,expert=`reviewer-${token}`;identities.push(alice,bob,expert);
  let r=await call("/api/members","POST",{...headers(alice),Origin:"https://attacker.example"},{name:"本機測試"});check(r.status===403,"Cross-origin membership requests blocked");
  for(const id of identities){r=await call("/api/members","POST",headers(id),{name:id});check(r.status===200&&r.data.member.state==="pending","Registration cannot self-approve");}

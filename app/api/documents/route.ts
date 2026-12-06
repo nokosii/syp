@@ -1,3 +1,4 @@
+import { MAX_INDEX_CHUNKS } from "@/lib/capacity";
 import { z } from "zod";
 import { LIBRARIES } from "@/lib/libraries";
 import { currentMember, reviewer, actor } from "@/lib/server";
@@ -45,7 +46,7 @@ export async function POST(request: Request) {
     else if (d.chunks.length) throw new ApiError(400, "未允許 AI 處理時不得提交向量索引。");
     const db = database();
     const count = await db.prepare("SELECT COUNT(*) AS n FROM chunks").first<{n: number}>();
-    if ((count?.n ?? 0) + d.chunks.length > 2000) throw new ApiError(409, "索引容量已達第一版上限，請先擴充向量儲存服務。");
+    if ((count?.n ?? 0) + d.chunks.length > MAX_INDEX_CHUNKS) throw new ApiError(409, "索引容量已達目前上限，請先擴充向量儲存服務。");
     const id = crypto.randomUUID(), now = new Date().toISOString();
     await db.batch([
       db.prepare("INSERT INTO documents (id,title,summary,content,region,category,author,course,recorded_at,tags,source_url,license,consent,status,is_demo,created_at,updated_at,library,library_fields,owner_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")

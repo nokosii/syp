@@ -1,3 +1,4 @@
+import { MAX_INDEX_CHUNKS } from "@/lib/capacity";
 import { ApiError, bucket, database, documentFromRow, editor, handleError, jsonBody, requireEditor, response, validateChunks, type DbDocument } from "@/lib/server";
 import { documentInput } from "../route";
 import { documentAccess,requireDocumentAccess,requireReviewer,reviewer,actor } from "@/lib/server";
@@ -28,7 +29,7 @@ export async function PUT(request: Request, context: Context) {
     if (d.aiPreparation) validateChunks(d.content, d.chunks, d.model);
     else if (d.chunks.length) throw new ApiError(400, "未允許 AI 處理時不得提交向量索引。");
     const count = await db.prepare("SELECT COUNT(*) AS n FROM chunks WHERE document_id<>?").bind(id).first<{n: number}>();
-    if ((count?.n ?? 0) + d.chunks.length > 2000) throw new ApiError(409, "索引容量已達第一版上限。");
+    if ((count?.n ?? 0) + d.chunks.length > MAX_INDEX_CHUNKS) throw new ApiError(409, "索引容量已達目前上限。");
     const now = new Date(Math.max(Date.now(), Date.parse(row.updated_at) + 1)).toISOString();
     const result = await db.batch([
       db.prepare("UPDATE documents SET library=?,library_fields=?,submitted_at='',title=?,summary=?,content=?,region=?,category=?,author=?,course=?,recorded_at=?,tags=?,source_url=?,license=?,consent=?,status='draft',review_state='pending',ai_allowed=0,review_note='',updated_at=? WHERE id=? AND updated_at=?")

@@ -1,3 +1,4 @@
+import {MAIN_SITE} from "./site-runtime.ts";
 import {demoLibrary} from "./libraries.ts";
 import index from "./demo-index.json" with { type: "json" };
 import { EMBEDDING_MODEL, type KnowledgeDocument } from "./knowledge.ts";
@@ -19,6 +20,13 @@ function documentView(d: typeof published[number]): KnowledgeDocument {
 export async function publicApi(path: string, options?: RequestInit): Promise<unknown> {
   const url = new URL(path, "https://public-snapshot.invalid");
   const method = options?.method ?? "GET";
+  const publicRead=method==="GET"&&!url.searchParams.has("manage")&&(/^\/api\/documents(?:\/[^/]+)?$/.test(url.pathname)||/^\/api\/source-files\/[^/]+\/records$/.test(url.pathname));
+  if(typeof window!=="undefined"&&(publicRead||(method==="POST"&&url.pathname==="/api/search"))){
+    let live:Response|undefined;
+    try{live=await fetch(new URL("api/public"+url.pathname.slice(4)+url.search,MAIN_SITE),{method,credentials:"omit",headers:method==="POST"?{"Content-Type":"application/json"}:undefined,body:options?.body,signal:AbortSignal.timeout(45000)});}catch{}
+    if(live){const value=await live.json() as {error?:string};if(!live.ok)throw new Error(value.error||"公開資料讀取失敗。");return value;}
+    if(url.pathname.includes("source-files"))throw new Error("全文清單暫時無法連線，請前往主系統。");
+  }
   if (url.pathname === "/api/session" && method === "GET") return { editor: false };
   if (url.pathname === "/api/search" && method === "POST") {
     const q = JSON.parse(String(options?.body ?? "{}")) as RetrievalQuery;

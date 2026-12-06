@@ -14,12 +14,18 @@ export function retrieve(sources: IndexedSource[], q: RetrievalQuery): SearchRes
     if (semantic) {
       if (row.model !== EMBEDDING_MODEL || !validEmbedding(row.embedding)) return [];
       const similarity = cosine(q.vector!, row.embedding);
-      if (similarity < .84) return [];
+      if (similarity < (row.isDemo ? .84 : .87)) return [];
       score = similarity * .98 + lexical * .02;
     } else if (lexical < .35) return [];
     const { embedding, model, ...source } = row;
     return [{ ...source, score }];
-  }).sort((a, b) => b.score - a.score);
+  });
+  return mergeRetrieval([],ranked,semantic);
+}
+// Keeping the best six under the same per-document cap is safe across pages:
+// a discarded row already has six equal-or-better eligible competitors.
+export function mergeRetrieval(previous:SearchResult[],next:SearchResult[],semantic:boolean):SearchResult[]{
+  const ranked=[...previous,...next].sort((a,b)=>b.score-a.score);
   const counts = new Map<string, number>(); const results: SearchResult[] = [];
   for (const row of ranked) {
     if (semantic && row.score < ranked[0].score - .03) continue;
